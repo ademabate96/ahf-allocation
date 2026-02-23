@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AHF Allocation</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f; --card: #16161f; --border: #2a2a3a;
+    --accent: #c8f060; --accent2: #60d0f0; --accent3: #f060c8; --accent4: #f0c060;
+    --accent5: #a060f0;
+    --text: #e8e8f0; --muted2: #60608a;
+  }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'DM Mono', monospace; min-height: 100vh;
+    padding: 0 0 80px; overflow-x: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(200,240,96,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(200,240,96,0.025) 1px, transparent 1px);
+    background-size: 40px 40px; pointer-events: none; z-index: 0;
+  }
+  .container { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
+
+  /* HEADER */
+  header { text-align: center; margin-bottom: 48px; opacity: 0; animation: fadeUp 0.6s ease forwards; }
+  .eyebrow { font-size: 11px; letter-spacing: 0.3em; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
+  .site-title { font-family: 'Playfair Display', serif; font-size: clamp(42px, 8vw, 80px); font-weight: 900; line-height: 1; letter-spacing: -3px; }
+  .site-title span { color: var(--accent); }
+  .subtitle { margin-top: 14px; font-size: 12px; color: var(--muted2); letter-spacing: 0.05em; }
+
+  /* PERFORMANCE SECTION */
+  .perf-section { margin-top: 60px; opacity: 0; animation: fadeUp 0.6s 0.4s ease forwards; }
+  .perf-header { text-align: center; margin-bottom: 32px; }
+  .perf-header .section-title { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; letter-spacing: -1px; margin-bottom: 8px; }
+  .perf-header .section-sub { font-size: 11px; color: var(--muted2); letter-spacing: 0.08em; text-transform: uppercase; }
+  .perf-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 2px; overflow: hidden; }
+  .perf-table { width: 100%; border-collapse: collapse; }
+  .perf-table thead tr { background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border); }
+  .perf-table th { padding: 14px 16px; font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; }
+  .perf-table th.period-head { text-align: left; color: var(--muted2); width: 100px; }
+  .perf-table th.sp500-head { color: #888; }
+  .th-sub { display: block; font-size: 9px; opacity: 0.6; letter-spacing: 0.05em; margin-top: 2px; text-transform: none; }
+  .perf-table tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.15s; }
+  .perf-table tbody tr:last-child { border-bottom: none; }
+  .perf-table tbody tr:hover { background: rgba(255,255,255,0.025); }
+  .period-cell { padding: 14px 16px; vertical-align: middle; }
+  .period-label { font-size: 12px; font-weight: 500; color: var(--text); }
+  .period-note { font-size: 9px; color: var(--muted2); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+  .perf-cell { padding: 10px 16px; vertical-align: middle; text-align: center; }
+  .sp500-cell { border-right: 1px solid rgba(255,255,255,0.06); }
+  .perf-val { font-size: 16px; font-weight: 500; color: var(--text); margin-bottom: 5px; }
+  .perf-bar-wrap { height: 3px; background: rgba(255,255,255,0.06); border-radius: 2px; margin: 4px 0; overflow: hidden; }
+  .perf-bar { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+  .perf-diff { font-size: 9px; letter-spacing: 0.06em; margin-top: 3px; }
+  .perf-diff.beat { color: #c8f060; }
+  .perf-diff.lag  { color: #f06060; }
+  .perf-diff.neutral { color: var(--muted2); }
+  .perf-footnote { padding: 14px 20px; font-size: 9px; color: var(--muted2); line-height: 1.6; letter-spacing: 0.03em; border-top: 1px solid var(--border); }
+  @media (max-width: 640px) {
+    .perf-table { display: block; overflow-x: auto; }
+    .perf-val { font-size: 13px; }
+  }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* TIER TOGGLE - 3 buttons */
+  .tier-toggle-wrap { display: flex; justify-content: center; margin-bottom: 40px; opacity: 0; animation: fadeUp 0.6s 0.15s ease forwards; }
+  .tier-toggle { display: flex; background: var(--card); border: 1px solid var(--border); border-radius: 2px; overflow: hidden; position: relative; }
+  .tier-btn {
+    padding: 14px 28px; font-family: 'DM Mono', monospace; font-size: 11px;
+    letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer;
+    background: transparent; border: none; color: var(--muted2);
+    transition: color 0.2s; position: relative; z-index: 1; white-space: nowrap;
+  }
+  .tier-btn.active { color: var(--bg); font-weight: 500; }
+  .tier-slider {
+    position: absolute; top: 0; bottom: 0; width: 33.333%;
+    background: var(--accent); transition: left 0.28s cubic-bezier(.4,0,.2,1); left: 0; z-index: 0;
+    border-radius: 0;
+  }
+  .tier-slider.mid { left: 33.333%; }
+  .tier-slider.right { left: 66.666%; }
+  .tier-badge {
+    display: inline-block; font-size: 8px; letter-spacing: 0.1em;
+    padding: 2px 6px; border-radius: 2px; margin-left: 7px; vertical-align: middle;
+    background: rgba(200,240,96,0.12); color: var(--accent); border: 1px solid rgba(200,240,96,0.25);
+  }
+  .tier-btn.active .tier-badge { background: rgba(0,0,0,0.18); color: var(--bg); border-color: rgba(0,0,0,0.18); }
+
+  /* INPUT */
+  .input-section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 2px;
+    padding: 36px; margin-bottom: 40px;
+    opacity: 0; animation: fadeUp 0.6s 0.25s ease forwards;
+    position: relative; overflow: hidden;
+  }
+  .input-section::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+  }
+  .input-label { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted2); margin-bottom: 12px; display: block; }
+  .amount-row { display: flex; gap: 16px; align-items: flex-end; }
+  .input-wrap { flex: 1; position: relative; }
+  .dollar-sign { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--accent); font-weight: 500; }
+  input[type="number"] {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 2px;
+    padding: 16px 16px 16px 40px; font-family: 'Playfair Display', serif;
+    font-size: 30px; font-weight: 700; color: var(--text); outline: none; transition: border-color 0.2s;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(200,240,96,0.1); }
+  .calc-btn {
+    background: var(--accent); color: var(--bg); border: none; padding: 16px 32px;
+    font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.15em;
+    text-transform: uppercase; cursor: pointer; border-radius: 2px; transition: all 0.2s; white-space: nowrap; flex-shrink: 0;
+  }
+  .calc-btn:hover { background: #d8ff70; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(200,240,96,0.3); }
+  .calc-btn:active { transform: translateY(0); }
+  .calc-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .price-status { margin-top: 14px; font-size: 11px; color: var(--muted2); display: flex; align-items: center; gap: 8px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted2); flex-shrink: 0; }
+  .status-dot.live { background: var(--accent); animation: pulse 2s infinite; }
+  .status-dot.loading { background: var(--accent2); animation: pulse 0.8s infinite; }
+  .status-dot.error { background: var(--accent3); }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.3} }
+
+  /* PORTFOLIO */
+  .portfolio-section { opacity: 0; animation: fadeUp 0.6s 0.35s ease forwards; }
+  .section-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+  .section-label { font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted2); white-space: nowrap; }
+  .section-line { flex: 1; height: 1px; background: var(--border); }
+  .allocation-group { margin-bottom: 32px; }
+  .group-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 20px; border-left: 3px solid var(--accent);
+    background: rgba(200,240,96,0.05); margin-bottom: 2px;
+  }
+  .group-header.intl  { border-color: var(--accent2); background: rgba(96,208,240,0.05); }
+  .group-header.em    { border-color: var(--accent3); background: rgba(240,96,200,0.05); }
+  .group-header.small { border-color: var(--accent4); background: rgba(240,192,96,0.05); }
+  .group-header.mid   { border-color: var(--accent4); background: rgba(240,192,96,0.05); }
+  .group-header.alt   { border-color: var(--accent5); background: rgba(160,96,240,0.05); }
+  .group-header.front { border-color: #f08040; background: rgba(240,128,64,0.05); }
+  .group-name { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; font-weight: 500; }
+  .group-meta { font-size: 10px; color: var(--muted2); margin-top: 2px; }
+  .group-total { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; text-align: right; }
+
+  .fund-block { border: 1px solid var(--border); border-top: none; }
+  .fund-pct-col { font-size: 12px; font-weight: 500; color: var(--muted2); text-align: right; padding-right: 16px; }
+  .fund-row {
+    display: grid; grid-template-columns: 65px 1fr 50px 100px 110px 120px;
+    background: var(--card); padding: 14px 20px; align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.15s;
+  }
+  .fund-row:last-of-type { border-bottom: none; }
+  .fund-row:hover { background: rgba(255,255,255,0.04); }
+  .fund-ticker { font-size: 13px; font-weight: 500; color: var(--accent); }
+  .fund-name-col { font-size: 11px; color: var(--muted2); padding-right: 12px; }
+  .fund-amount { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 700; text-align: right; padding-right: 16px; }
+  .fund-shares-col { font-size: 12px; font-weight: 500; text-align: right; color: var(--accent2); padding-right: 16px; }
+  .fund-shares-col .no-calc { color: var(--muted2); font-size: 10px; }
+
+  .thesis-toggle {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 2px; padding: 7px 10px;
+    font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted2); cursor: pointer; transition: all 0.2s; user-select: none;
+  }
+  .thesis-toggle:hover { border-color: var(--accent); color: var(--accent); background: rgba(200,240,96,0.06); }
+  .thesis-toggle.active { border-color: var(--accent); color: var(--accent); background: rgba(200,240,96,0.1); }
+  .thesis-toggle.active.intl  { border-color: var(--accent2); color: var(--accent2); background: rgba(96,208,240,0.1); }
+  .thesis-toggle.active.em    { border-color: var(--accent3); color: var(--accent3); background: rgba(240,96,200,0.1); }
+  .thesis-toggle.active.small { border-color: var(--accent4); color: var(--accent4); background: rgba(240,192,96,0.1); }
+  .thesis-toggle.active.mid   { border-color: var(--accent4); color: var(--accent4); background: rgba(240,192,96,0.1); }
+  .thesis-toggle.active.alt   { border-color: var(--accent5); color: var(--accent5); background: rgba(160,96,240,0.1); }
+  .thesis-toggle.active.front { border-color: #f08040; color: #f08040; background: rgba(240,128,64,0.1); }
+  .toggle-icon { transition: transform 0.25s; }
+  .thesis-toggle.active .toggle-icon { transform: rotate(180deg); }
+
+  .thesis-panel {
+    background: #0c0c12; border: 1px solid var(--border); border-top: none;
+    max-height: 0; overflow: hidden; transition: max-height 0.4s ease;
+  }
+  .thesis-panel.open { max-height: 520px; }
+  .thesis-inner { padding: 22px 26px; border-left: 3px solid var(--accent); }
+  .thesis-inner.intl  { border-color: var(--accent2); }
+  .thesis-inner.em    { border-color: var(--accent3); }
+  .thesis-inner.small { border-color: var(--accent4); }
+  .thesis-inner.mid   { border-color: var(--accent4); }
+  .thesis-inner.alt   { border-color: var(--accent5); }
+  .thesis-inner.front { border-color: #f08040; }
+  .thesis-tag { font-size: 9px; letter-spacing: 0.25em; text-transform: uppercase; color: var(--muted2); margin-bottom: 8px; }
+  .thesis-title { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+  .thesis-text { font-size: 11px; line-height: 1.85; color: #8888aa; }
+  .thesis-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .pill { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 10px; border-radius: 2px; background: rgba(200,240,96,0.08); border: 1px solid rgba(200,240,96,0.2); color: var(--accent); }
+  .pill.intl  { background: rgba(96,208,240,0.08); border-color: rgba(96,208,240,0.2); color: var(--accent2); }
+  .pill.em    { background: rgba(240,96,200,0.08); border-color: rgba(240,96,200,0.2); color: var(--accent3); }
+  .pill.small { background: rgba(240,192,96,0.08); border-color: rgba(240,192,96,0.2); color: var(--accent4); }
+  .pill.mid   { background: rgba(240,192,96,0.08); border-color: rgba(240,192,96,0.2); color: var(--accent4); }
+  .pill.alt   { background: rgba(160,96,240,0.08); border-color: rgba(160,96,240,0.2); color: var(--accent5); }
+  .pill.front { background: rgba(240,128,64,0.08); border-color: rgba(240,128,64,0.2); color: #f08040; }
+
+  #results { opacity: 0; transition: opacity 0.4s; pointer-events: none; margin-top: 32px; }
+  #results.visible { opacity: 1; pointer-events: all; }
+  .summary-bar {
+    background: var(--card); border: 1px solid var(--border); padding: 24px 28px;
+    display: flex; justify-content: space-between; align-items: center;
+    position: relative; overflow: hidden;
+  }
+  .summary-bar::before {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+  }
+  .summary-item { text-align: center; }
+  .summary-item .val { font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 700; color: var(--accent); }
+  .summary-item .lbl { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted2); margin-top: 4px; }
+  .divider { width: 1px; height: 40px; background: var(--border); }
+  .disclaimer { margin-top: 28px; font-size: 10px; color: var(--muted2); text-align: center; line-height: 1.8; }
+  .page-disclaimer {
+    margin-top: 40px; padding: 16px 20px;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-left: 3px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.02);
+    font-size: 10px; color: var(--muted2); line-height: 1.75;
+    letter-spacing: 0.02em;
+  }
+  .page-disclaimer strong { color: rgba(255,255,255,0.35); font-weight: 500; }
+
+  @media (max-width: 720px) {
+    .fund-row { grid-template-columns: 55px 1fr 44px 90px; }
+    .fund-amount, .fund-shares-col { display: none; }
+    .amount-row { flex-direction: column; }
+    .calc-btn { width: 100%; }
+    .summary-bar { flex-wrap: wrap; gap: 16px; justify-content: center; }
+    .tier-btn { padding: 12px 16px; font-size: 10px; }
+  }
+
+  /* ── STICKY NAV ───────────────────────────────────────────────── */
+  .site-header {
+    padding: 40px 20px 0;
+  }
+  .sticky-nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+  }
+  .nav-inner {
+    max-width: 980px; margin: 0 auto;
+    display: flex; align-items: stretch; gap: 0;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .nav-inner::-webkit-scrollbar { display: none; }
+  .nav-tab {
+    display: flex; align-items: center; gap: 8px;
+    padding: 16px 22px;
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--muted2); background: transparent; border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer; transition: all 0.2s;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .nav-tab.active .nav-dot { opacity: 1; }
+  .nav-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    opacity: 0.3; transition: opacity 0.2s; flex-shrink: 0;
+  }
+
+  /* ── PAGE PANELS ──────────────────────────────────────────────── */
+  .page-panel { display: none; padding: 48px 20px 0; }
+  .page-panel.active { display: block; }
+  .container { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
+
+  /* ── SHARED SECTION CHROME ────────────────────────────────────── */
+  .tool-section {
+    margin-top: 64px; opacity: 0; animation: fadeUp 0.6s 0.5s ease forwards;
+  }
+  .tool-header { text-align: center; margin-bottom: 32px; }
+  .tool-header .section-title { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; letter-spacing: -1px; margin-bottom: 6px; }
+  .tool-header .section-sub { font-size: 11px; color: var(--muted2); letter-spacing: 0.08em; text-transform: uppercase; }
+  .tool-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 2px;
+    position: relative; overflow: hidden;
+  }
+  .tool-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .tool-card.accent-green::before  { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .tool-card.accent-purple::before { background: linear-gradient(90deg, var(--accent5), var(--accent3)); }
+  .tool-card.accent-gold::before   { background: linear-gradient(90deg, var(--accent4), #f08040); }
+  .tool-card.accent-blue::before   { background: linear-gradient(90deg, var(--accent2), var(--accent5)); }
+  .tool-body { padding: 36px; }
+
+  /* ── DCA CALCULATOR ───────────────────────────────────────────── */
+  .dca-controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+  .dca-field label { display: block; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted2); margin-bottom: 8px; }
+  .dca-input-wrap { position: relative; }
+  .dca-prefix { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--accent); font-weight: 500; pointer-events: none; }
+  .dca-suffix { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--muted2); pointer-events: none; }
+  .dca-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 2px;
+    padding: 13px 14px 13px 30px; font-family: 'DM Mono', monospace;
+    font-size: 16px; font-weight: 500; color: var(--text); outline: none;
+    transition: border-color 0.2s; -moz-appearance: textfield;
+  }
+  .dca-input::-webkit-outer-spin-button, .dca-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .dca-input:focus { border-color: var(--accent); }
+  .dca-input.no-prefix { padding-left: 14px; }
+  .dca-btn {
+    background: var(--accent); color: var(--bg); border: none; padding: 13px 28px;
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500;
+    letter-spacing: 0.15em; text-transform: uppercase; cursor: pointer;
+    border-radius: 2px; transition: all 0.2s; align-self: flex-end;
+  }
+  .dca-btn:hover { background: #d8ff70; transform: translateY(-1px); }
+  .dca-results { display: none; }
+  .dca-results.show { display: block; }
+  .dca-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-bottom: 24px; }
+  .dca-metric { background: rgba(255,255,255,0.03); padding: 20px; text-align: center; }
+  .dca-metric .val { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+  .dca-metric .lbl { font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted2); }
+  .dca-chart-wrap { margin-top: 8px; }
+  .dca-chart-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted2); margin-bottom: 14px; }
+  .dca-chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; padding: 0 4px; }
+  .dca-bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .dca-bar-stack { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; height: 100px; }
+  .dca-bar-contrib { background: rgba(200,240,96,0.3); border: 1px solid rgba(200,240,96,0.4); border-bottom: none; }
+  .dca-bar-gains { background: var(--accent); }
+  .dca-bar-label { font-size: 8px; color: var(--muted2); margin-top: 5px; white-space: nowrap; }
+  .dca-legend { display: flex; gap: 20px; margin-top: 12px; }
+  .dca-legend-item { display: flex; align-items: center; gap: 6px; font-size: 9px; color: var(--muted2); letter-spacing: 0.05em; }
+  .dca-legend-dot { width: 10px; height: 10px; border-radius: 1px; flex-shrink: 0; }
+  @media (max-width: 640px) {
+    .dca-controls { grid-template-columns: 1fr 1fr; }
+    .dca-metrics { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ── WHAT IF ──────────────────────────────────────────────────── */
+  .whatif-controls { display: flex; gap: 16px; align-items: flex-end; margin-bottom: 28px; flex-wrap: wrap; }
+  .whatif-field { flex: 1; min-width: 140px; }
+  .whatif-field label { display: block; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted2); margin-bottom: 8px; }
+  .whatif-results { display: none; }
+  .whatif-results.show { display: block; }
+  .whatif-hero { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; margin-bottom: 24px; }
+  .wi-hero-item { background: rgba(255,255,255,0.03); padding: 24px; text-align: center; }
+  .wi-hero-item.primary { background: rgba(96,208,240,0.07); }
+  .wi-hero-item .val { font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+  .wi-hero-item .lbl { font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted2); }
+  .wi-tier-compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .wi-tier-card { background: rgba(255,255,255,0.02); padding: 18px; text-align: center; border-top: 2px solid; }
+  .wi-tier-card:nth-child(1) { border-color: var(--accent); }
+  .wi-tier-card:nth-child(2) { border-color: var(--accent2); }
+  .wi-tier-card:nth-child(3) { border-color: var(--accent3); }
+  .wi-tier-card .tier-name { font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted2); margin-bottom: 8px; }
+  .wi-tier-card .tier-val { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .wi-tier-card .tier-gain { font-size: 10px; margin-top: 2px; }
+  .wi-tier-card .tier-cagr { font-size: 9px; color: var(--muted2); margin-top: 4px; }
+  .wi-timeline { margin-top: 20px; }
+  .wi-timeline-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted2); margin-bottom: 10px; }
+  .wi-timeline-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .wi-tl-yr { font-size: 10px; color: var(--muted2); width: 36px; flex-shrink: 0; }
+  .wi-tl-bar-wrap { flex: 1; height: 6px; background: rgba(255,255,255,0.06); border-radius: 1px; overflow: hidden; }
+  .wi-tl-bar { height: 100%; border-radius: 1px; background: var(--accent2); transition: width 0.4s ease; }
+  .wi-tl-val { font-size: 11px; font-weight: 500; width: 80px; text-align: right; flex-shrink: 0; }
+  @media (max-width: 600px) {
+    .whatif-hero { grid-template-columns: 1fr 1fr; }
+    .wi-tier-compare { grid-template-columns: 1fr; gap: 4px; }
+  }
+
+  /* ── COUNTRY EXPOSURE ─────────────────────────────────────────── */
+  .country-tier-tabs { display: flex; gap: 2px; margin-bottom: 24px; }
+  .ctab {
+    padding: 10px 20px; font-family: 'DM Mono', monospace; font-size: 10px;
+    letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    color: var(--muted2); transition: all 0.2s; border-radius: 2px;
+  }
+  .ctab.active { background: rgba(96,208,240,0.12); border-color: var(--accent2); color: var(--accent2); }
+  .country-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .country-panel-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted2); margin-bottom: 14px; }
+  .country-rows { display: flex; flex-direction: column; gap: 8px; }
+  .country-row { display: flex; align-items: center; gap: 10px; }
+  .c-flag { font-size: 18px; flex-shrink: 0; width: 28px; text-align: center; }
+  .c-name { font-size: 11px; flex: 1; }
+  .c-bar-wrap { width: 100px; height: 4px; background: rgba(255,255,255,0.07); border-radius: 2px; overflow: hidden; flex-shrink: 0; }
+  .c-bar { height: 100%; border-radius: 2px; background: var(--accent2); }
+  .c-pct { font-size: 11px; font-weight: 500; width: 36px; text-align: right; flex-shrink: 0; color: var(--accent2); }
+  .region-breakdown { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .region-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted2); margin-bottom: 14px; }
+  .region-bars { display: flex; flex-direction: column; gap: 10px; }
+  .region-row { display: flex; align-items: center; gap: 12px; }
+  .r-name { font-size: 10px; color: var(--muted2); width: 150px; flex-shrink: 0; }
+  .r-bar-wrap { flex: 1; height: 8px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; }
+  .r-bar { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+  .r-pct { font-size: 11px; font-weight: 500; width: 36px; text-align: right; flex-shrink: 0; }
+  @media (max-width: 600px) {
+    .country-grid { grid-template-columns: 1fr; }
+    .c-bar-wrap { width: 60px; }
+  }
+
+  /* ── REBALANCING GUIDE ────────────────────────────────────────── */
+  .rebal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 32px; }
+  .rebal-card { background: rgba(255,255,255,0.02); border: 1px solid var(--border); padding: 24px; }
+  .rebal-card-icon { font-size: 24px; margin-bottom: 10px; }
+  .rebal-card-title { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .rebal-card-text { font-size: 11px; line-height: 1.8; color: #8888aa; }
+  .rebal-card-tag { display: inline-block; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 8px; border-radius: 2px; margin-top: 10px; }
+  .tag-green  { background: rgba(200,240,96,0.1); border: 1px solid rgba(200,240,96,0.25); color: var(--accent); }
+  .tag-blue   { background: rgba(96,208,240,0.1); border: 1px solid rgba(96,208,240,0.25); color: var(--accent2); }
+  .tag-purple { background: rgba(160,96,240,0.1); border: 1px solid rgba(160,96,240,0.25); color: var(--accent5); }
+  .tag-gold   { background: rgba(240,192,96,0.1); border: 1px solid rgba(240,192,96,0.25); color: var(--accent4); }
+  .tag-red    { background: rgba(240,96,96,0.1);  border: 1px solid rgba(240,96,96,0.25);  color: #f06060; }
+  .rebal-drift { margin-top: 8px; }
+  .rebal-drift-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted2); margin-bottom: 14px; }
+  .drift-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .drift-label { font-size: 11px; width: 180px; flex-shrink: 0; }
+  .drift-target { font-size: 10px; color: var(--muted2); width: 60px; flex-shrink: 0; }
+  .drift-bar-wrap { flex: 1; height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: visible; position: relative; }
+  .drift-bar-track { position: absolute; top: 0; left: 0; right: 0; height: 100%; border-radius: 3px; background: rgba(255,255,255,0.06); }
+  .drift-target-line { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--muted2); opacity: 0.5; }
+  .drift-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .drift-fill.ok    { background: var(--accent); }
+  .drift-fill.warn  { background: var(--accent4); }
+  .drift-fill.alert { background: #f06060; }
+  .drift-status { font-size: 9px; width: 54px; text-align: right; flex-shrink: 0; letter-spacing: 0.05em; }
+  .drift-status.ok    { color: var(--accent); }
+  .drift-status.warn  { color: var(--accent4); }
+  .drift-status.alert { color: #f06060; }
+  .rebal-tax-note { margin-top: 24px; padding: 18px 20px; background: rgba(240,192,96,0.05); border: 1px solid rgba(240,192,96,0.2); border-left: 3px solid var(--accent4); }
+  .rebal-tax-note-title { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--accent4); margin-bottom: 8px; }
+  .rebal-tax-note-text { font-size: 11px; line-height: 1.8; color: #8888aa; }
+  @media (max-width: 600px) {
+    .rebal-grid { grid-template-columns: 1fr; }
+    .drift-label { width: 100px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="site-header">
+  <div class="container">
+    <header>
+      <p class="eyebrow">Portfolio Allocation</p>
+      <div class="site-title">AHF <span>Allocation</span></div>
+      <p class="subtitle">Select your tier · enter your amount · see exactly how your money gets divided</p>
+    </header>
+  </div>
+</div>
+
+<nav class="sticky-nav">
+  <div class="nav-inner">
+    <button class="nav-tab active" onclick="showPanel('allocator')" id="navAllocator">
+      <span class="nav-dot" style="background:var(--accent)"></span> Allocator
+    </button>
+    <button class="nav-tab" onclick="showPanel('performance')" id="navPerformance">
+      <span class="nav-dot" style="background:var(--accent2)"></span> Performance
+    </button>
+    <button class="nav-tab" onclick="showPanel('whatif')" id="navWhatif">
+      <span class="nav-dot" style="background:var(--accent2)"></span> What If
+    </button>
+    <button class="nav-tab" onclick="showPanel('dca')" id="navDca">
+      <span class="nav-dot" style="background:var(--accent)"></span> DCA Projector
+    </button>
+    <button class="nav-tab" onclick="showPanel('countries')" id="navCountries">
+      <span class="nav-dot" style="background:var(--accent4)"></span> Country Exposure
+    </button>
+    <button class="nav-tab" onclick="showPanel('rebalance')" id="navRebalance">
+      <span class="nav-dot" style="background:var(--accent5)"></span> Rebalancing
+    </button>
+  </div>
+</nav>
+
+<!-- ── PANEL: ALLOCATOR ─────────────────────────────────────────── -->
+<div class="page-panel active" id="panelAllocator">
+<div class="container">
+
+  <div class="tier-toggle-wrap">
+    <div class="tier-toggle">
+      <div class="tier-slider" id="tierSlider"></div>
+      <button class="tier-btn active" id="btnunder" onclick="setTier('under')">Under $10k <span class="tier-badge">STARTER</span></button>
+      <button class="tier-btn"        id="btn10k"  onclick="setTier('10k')"  >$10k–$50k <span class="tier-badge">STANDARD</span></button>
+      <button class="tier-btn"        id="btn50k"  onclick="setTier('50k')"  >$50k+ <span class="tier-badge">ADVANCED</span></button>
+    </div>
+  </div>
+
+  <div class="input-section">
+    <label class="input-label">Investment Amount</label>
+    <div class="amount-row">
+      <div class="input-wrap">
+        <span class="dollar-sign">$</span>
+        <input type="number" id="amount" placeholder="0" min="0" step="100">
+      </div>
+      <button class="calc-btn" id="calcBtn" onclick="calculate()">Calculate →</button>
+    </div>
+    <div class="price-status">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Enter an amount and click Calculate to fetch live prices</span>
+    </div>
+  </div>
+
+  <div class="portfolio-section">
+    <div class="section-header">
+      <span class="section-label">Allocation</span>
+      <div class="section-line"></div>
+    </div>
+    <div id="portfolioChart"></div>
+  </div>
+
+  <div id="results">
+    <div id="summaryContent"></div>
+    <p class="disclaimer">Prices fetched live via Claude AI. Share counts are whole shares (fractional shares not included). Leftover cash shown per fund.</p>
+  </div>
+
+</div>
+</div>
+
+<!-- ── PANEL: PERFORMANCE ───────────────────────────────────────── -->
+<div class="page-panel" id="panelPerformance">
+<div class="container">
+  <div class="perf-section" style="margin-top:0">
+    <div class="perf-header">
+      <div class="eyebrow">Historical Performance</div>
+      <div class="section-title">Portfolio Returns <span style="color:var(--accent)">vs S&P 500</span></div>
+      <div class="section-sub">Weighted blend of each fund's total return · annualized CAGR where noted</div>
+    </div>
+    <div class="perf-table-wrap" id="perfTable"></div>
+  </div>
+</div>
+</div>
+
+<!-- ── PANEL: WHAT IF ───────────────────────────────────────────── -->
+<div class="page-panel" id="panelWhatif">
+<div class="container">
+  <div class="tool-section" style="margin-top:0">
+    <div class="tool-header">
+      <div class="eyebrow">Hypothetical Returns</div>
+      <div class="section-title">What If I Had <span style="color:var(--accent2)">Invested Then?</span></div>
+      <div class="section-sub">See how a lump sum would have grown across each portfolio tier</div>
+    </div>
+    <div class="tool-card accent-blue">
+      <div class="tool-body">
+        <div class="whatif-controls">
+          <div class="whatif-field">
+            <label>Initial Investment</label>
+            <div class="dca-input-wrap">
+              <span class="dca-prefix">$</span>
+              <input class="dca-input" type="number" id="wi-amount" value="10000" min="100" step="1000">
+            </div>
+          </div>
+          <div class="whatif-field">
+            <label>Years Ago</label>
+            <div class="dca-input-wrap">
+              <input class="dca-input no-prefix" type="number" id="wi-years" value="10" min="1" max="10">
+              <span class="dca-suffix">yrs</span>
+            </div>
+          </div>
+          <button class="dca-btn" onclick="calcWhatIf()" style="background:var(--accent2);color:var(--bg)">Calculate →</button>
+        </div>
+        <div class="whatif-results" id="wiResults">
+          <div class="whatif-hero" id="wiHero"></div>
+          <div id="wiTiers" class="wi-tier-compare"></div>
+          <div class="wi-timeline" id="wiTimeline"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ── PANEL: DCA ────────────────────────────────────────────────── -->
+<div class="page-panel" id="panelDca">
+<div class="container">
+  <div class="tool-section" style="margin-top:0">
+    <div class="tool-header">
+      <div class="eyebrow">Dollar-Cost Averaging</div>
+      <div class="section-title">Monthly Investment <span style="color:var(--accent)">Projection</span></div>
+      <div class="section-sub">Project growth of regular contributions over time using historical CAGR</div>
+    </div>
+    <div class="tool-card accent-green">
+      <div class="tool-body">
+        <div class="dca-controls">
+          <div class="dca-field">
+            <label>Monthly Contribution</label>
+            <div class="dca-input-wrap">
+              <span class="dca-prefix">$</span>
+              <input class="dca-input" type="number" id="dca-monthly" value="500" min="10" step="50">
+            </div>
+          </div>
+          <div class="dca-field">
+            <label>Initial Lump Sum</label>
+            <div class="dca-input-wrap">
+              <span class="dca-prefix">$</span>
+              <input class="dca-input" type="number" id="dca-lump" value="0" min="0" step="1000">
+            </div>
+          </div>
+          <div class="dca-field">
+            <label>Time Horizon</label>
+            <div class="dca-input-wrap">
+              <input class="dca-input no-prefix" type="number" id="dca-years" value="20" min="1" max="40">
+              <span class="dca-suffix">yrs</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap;">
+          <button class="dca-btn" onclick="calcDCA('under')" id="dcaBtnUnder">Starter</button>
+          <button class="dca-btn" onclick="calcDCA('10k')" id="dcaBtn10k" style="background:var(--accent2)">Standard</button>
+          <button class="dca-btn" onclick="calcDCA('50k')" id="dcaBtn50k" style="background:var(--accent3)">Advanced</button>
+        </div>
+        <div class="dca-results" id="dcaResults">
+          <div class="dca-metrics" id="dcaMetrics"></div>
+          <div class="dca-chart-wrap">
+            <div class="dca-chart-title">Portfolio Value Over Time</div>
+            <div class="dca-chart" id="dcaChart"></div>
+            <div class="dca-legend">
+              <div class="dca-legend-item"><div class="dca-legend-dot" style="background:rgba(200,240,96,0.3);border:1px solid rgba(200,240,96,0.5)"></div>Contributions</div>
+              <div class="dca-legend-item"><div class="dca-legend-dot" style="background:var(--accent)"></div>Investment Gains</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ── PANEL: COUNTRY EXPOSURE ──────────────────────────────────── -->
+<div class="page-panel" id="panelCountries">
+<div class="container">
+  <div class="tool-section" style="margin-top:0">
+    <div class="tool-header">
+      <div class="eyebrow">Geographic Diversification</div>
+      <div class="section-title">Country <span style="color:var(--accent4)">Exposure</span></div>
+      <div class="section-sub">Approximate country & regional allocation by portfolio tier</div>
+    </div>
+    <div class="tool-card accent-gold">
+      <div class="tool-body">
+        <div class="country-tier-tabs">
+          <button class="ctab active" onclick="showCountry('under')" id="ctabunder">Starter</button>
+          <button class="ctab" onclick="showCountry('10k')" id="ctab10k">Standard</button>
+          <button class="ctab" onclick="showCountry('50k')" id="ctab50k">Advanced</button>
+        </div>
+        <div id="countryContent"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ── PANEL: REBALANCING ───────────────────────────────────────── -->
+<div class="page-panel" id="panelRebalance">
+<div class="container">
+  <div class="tool-section" style="margin-top:0">
+    <div class="tool-header">
+      <div class="eyebrow">Portfolio Maintenance</div>
+      <div class="section-title">Rebalancing <span style="color:var(--accent5)">Guide</span></div>
+      <div class="section-sub">When to rebalance, how much drift to tolerate, and tax-smart strategies</div>
+    </div>
+    <div class="tool-card accent-purple">
+      <div class="tool-body">
+        <div class="rebal-grid">
+          <div class="rebal-card">
+            <div class="rebal-card-icon">📅</div>
+            <div class="rebal-card-title">When to Rebalance</div>
+            <div class="rebal-card-text">Review your allocation every 6 months — but only rebalance when drift exceeds 5%. Rebalancing too frequently generates unnecessary transaction costs and taxes. Annual rebalancing captures 90% of the benefit of constant rebalancing at a fraction of the cost. Set a calendar reminder for January and July each year.</div>
+            <span class="rebal-card-tag tag-green">Every 6 months</span>
+          </div>
+          <div class="rebal-card">
+            <div class="rebal-card-icon">⚖️</div>
+            <div class="rebal-card-title">Drift Thresholds</div>
+            <div class="rebal-card-text">A 5% absolute drift from target is your trigger. If US Large Cap is targeted at 40% and drifts to 47%, rebalance. Below 5%, the rebalancing cost exceeds the diversification benefit. Above 10% drift, act immediately — your risk profile has fundamentally changed. Use the drift tracker below to monitor your current allocation.</div>
+            <span class="rebal-card-tag tag-blue">5% trigger · 10% immediate</span>
+          </div>
+          <div class="rebal-card">
+            <div class="rebal-card-icon">💰</div>
+            <div class="rebal-card-title">Tax-Smart Rebalancing</div>
+            <div class="rebal-card-text">Rebalance in tax-advantaged accounts first (Roth IRA, 401k) — no capital gains tax on trades. In taxable accounts, direct new contributions toward underweight positions before selling winners. Only sell in taxable accounts as a last resort, and prioritize tax-loss harvesting to offset gains. Hold positions over 1 year for long-term capital gains rates.</div>
+            <span class="rebal-card-tag tag-gold">Tax-advantaged first</span>
+          </div>
+          <div class="rebal-card">
+            <div class="rebal-card-icon">📈</div>
+            <div class="rebal-card-title">Contribution-Based Rebalancing</div>
+            <div class="rebal-card-text">The smartest rebalancing strategy is directing new contributions to underweight positions. If you invest $500/month and small caps are underweight, funnel the entire contribution there until balance is restored. This eliminates selling, avoids taxes, and still keeps your portfolio aligned. Works best for portfolios under $200k where monthly contributions are meaningful.</div>
+            <span class="rebal-card-tag tag-purple">Zero-sell strategy</span>
+          </div>
+          <div class="rebal-card">
+            <div class="rebal-card-icon">🚨</div>
+            <div class="rebal-card-title">When Not to Rebalance</div>
+            <div class="rebal-card-text">Don't rebalance in market panics. During a crash, your equity allocation naturally shrinks — that's your signal to buy more, not to restore balance at depressed prices. Wait for a recovery before rebalancing out of the asset class that recovered. Never let fear masquerade as discipline. Emotional rebalancing during crashes locks in permanent losses.</div>
+            <span class="rebal-card-tag tag-red">Ignore market panic</span>
+          </div>
+          <div class="rebal-card">
+            <div class="rebal-card-icon">🔄</div>
+            <div class="rebal-card-title">When to Upgrade Tiers</div>
+            <div class="rebal-card-text">Move from Starter to Standard when you consistently have $10k+ invested and can maintain $500+/month contributions. Move to Advanced when your portfolio consistently stays above $50k — at this scale, the added diversification of frontier markets and gold produces meaningful risk-adjusted benefits. Don't upgrade early just because you hit the dollar threshold once.</div>
+            <span class="rebal-card-tag tag-blue">Upgrade consistently, not occasionally</span>
+          </div>
+        </div>
+
+        <div class="rebal-drift">
+          <div class="rebal-drift-title">Drift Tracker — Select Your Tier</div>
+          <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;">
+            <button class="ctab active" onclick="showDrift('under')" id="dtabunder">Starter</button>
+            <button class="ctab" onclick="showDrift('10k')" id="dtab10k">Standard</button>
+            <button class="ctab" onclick="showDrift('50k')" id="dtab50k">Advanced</button>
+          </div>
+          <div id="driftContent"></div>
+        </div>
+
+        <div class="rebal-tax-note">
+          <div class="rebal-tax-note-title">⚠ Tax Disclaimer</div>
+          <div class="rebal-tax-note-text">Tax treatment of ETF sales depends on your individual situation, holding period, income level, and account type. Short-term capital gains (held under 1 year) are taxed as ordinary income. Long-term capital gains (held over 1 year) are taxed at preferential rates of 0%, 15%, or 20% depending on income. This guide is educational only — consult a qualified tax advisor before making decisions with significant tax implications.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+
+// ── UNDER $10K ───────────────────────────────────────────────────────────────
+const PORTFOLIO_UNDER = [
+  {
+    group: "US Large Cap", pct: 0.55, color: "",
+    funds: [
+      {
+        ticker: "SPLG", weight: 25/55, name: "SPDR Portfolio S&P 500 ETF",
+        thesisTitle: "The Cheapest Way to Own America",
+        thesis: "SPLG tracks the S&P 500 at just 0.02% expense ratio — the lowest-cost S&P 500 ETF available. You get the same 500 companies as SPY or IVV but at a fraction of the cost. With a lower share price than IVV, it's also easier to buy whole shares with smaller amounts. The S&P 500 has historically delivered roughly 10% annualized returns over the long run, making this the perfect core holding for a starter portfolio.",
+        pills: ["0.02% expense ratio", "500 holdings", "Lowest-cost S&P 500", "Starter-friendly price"]
+      },
+      {
+        ticker: "SCHG", weight: 20/55, name: "Schwab US Large-Cap Growth ETF",
+        thesisTitle: "America's Greatest Growth Companies",
+        thesis: "SCHG tracks the Dow Jones US Large-Cap Growth index, giving concentrated exposure to the highest-growth U.S. large-cap companies — predominantly mega-cap tech like Apple, NVIDIA, Microsoft, Meta, and Alphabet. At just 0.04% expense ratio it's one of the most efficient ways to access the growth factor. Growth stocks have been the dominant return driver of the past decade, powered by AI, cloud computing, and digital transformation.",
+        pills: ["0.04% expense ratio", "~250 holdings", "Growth factor", "Mega-cap tech tilt"]
+      },
+      {
+        ticker: "SCHV", weight: 10/55, name: "Schwab US Large-Cap Value ETF",
+        thesisTitle: "Stability & Dividends at Low Cost",
+        thesis: "SCHV targets U.S. large-cap stocks with lower valuations — financials, healthcare, energy, and industrials. The value factor has been one of the most reliable long-term return drivers in academic finance. SCHV's ultra-low 0.04% expense ratio makes it the most cost-efficient way to add a value tilt to your portfolio. It also carries a higher dividend yield than the broad market, providing income alongside growth.",
+        pills: ["0.04% expense ratio", "~350 holdings", "Value factor", "Higher dividend yield"]
+      },
+    ]
+  },
+  {
+    group: "US Small Cap", pct: 0.10, color: "small",
+    funds: [
+      {
+        ticker: "SCHA", weight: 1, name: "Schwab US Small-Cap ETF",
+        thesisTitle: "Small Companies, Big Long-Term Potential",
+        thesis: "SCHA covers roughly 1,750 small U.S. companies at just 0.04% expense ratio. The size premium — small caps outperforming large caps over long horizons — is one of the best-documented factors in finance. For a starter portfolio, it adds the growth potential of smaller, more nimble U.S. businesses that aren't included in the S&P 500.",
+        pills: ["0.04% expense ratio", "~1,750 holdings", "Size premium", "Domestic growth focus"]
+      },
+    ]
+  },
+  {
+    group: "International Developed", pct: 0.25, color: "intl",
+    funds: [
+      {
+        ticker: "SCHF", weight: 1, name: "Schwab International Equity ETF",
+        thesisTitle: "Developed World at Rock-Bottom Cost",
+        thesis: "SCHF gives you broad exposure to large and mid-cap stocks across Europe, Japan, Australia, and other developed markets at just 0.06% expense ratio. For a starter portfolio, it's the cleanest single-fund way to get international developed market exposure. International diversification reduces dependence on the U.S. economy and captures return potential from markets currently trading at much lower valuations than U.S. stocks.",
+        pills: ["0.06% expense ratio", "~1,500 holdings", "Developed ex-US", "Low cost entry"]
+      },
+    ]
+  },
+  {
+    group: "Emerging Markets", pct: 0.10, color: "em",
+    funds: [
+      {
+        ticker: "SCHE", weight: 1, name: "Schwab Emerging Markets Equity ETF",
+        thesisTitle: "High-Growth Economies, Low Cost Access",
+        thesis: "SCHE covers large and mid-cap stocks across China, India, Brazil, Taiwan, South Korea, and other emerging economies at 0.11% expense ratio. Emerging markets have historically delivered explosive returns during their bull cycles — during 2000–2009 they returned +155% while the S&P 500 was negative. For a starter portfolio, a 10% allocation captures that long-run growth potential.",
+        pills: ["0.11% expense ratio", "~1,500 holdings", "China / India / Brazil", "Long-term growth play"]
+      },
+    ]
+  }
+];
+
+// ── $10K–$50K ────────────────────────────────────────────────────────────────
+const PORTFOLIO_10K = [
+  {
+    group: "US Large Cap", pct: 0.56, color: "",
+    funds: [
+      {
+        ticker: "IVV", weight: 20/56, name: "iShares S&P 500 ETF",
+        thesisTitle: "The Bedrock of American Equity",
+        thesis: "IVV tracks the S&P 500 — 500 of the largest U.S. companies by market cap. It serves as the core engine of this portfolio, giving you exposure to America's most dominant businesses: Apple, Microsoft, Amazon, NVIDIA, and hundreds more. With a 0.03% expense ratio it's one of the cheapest ways to own the U.S. economy. Historically the S&P 500 has delivered roughly 10% annualized returns over long periods.",
+        pills: ["0.03% expense ratio", "500 holdings", "Core holding", "~10% historical CAGR"]
+      },
+      {
+        ticker: "VTV", weight: 10/56, name: "Vanguard Value ETF",
+        thesisTitle: "Buying America at a Discount",
+        thesis: "VTV targets large-cap U.S. stocks with lower P/E and P/B ratios — stocks trading below their intrinsic value. Grounded in the Fama-French value factor, one of the most rigorously documented drivers of long-term outperformance. Tilts heavily toward financials, healthcare, and energy — sectors known for stability and dividends. In 2025, value significantly outperformed growth as stretched tech valuations faced pressure.",
+        pills: ["Value factor (Fama-French)", "2.3% dividend yield", "0.04% expense ratio", "323 holdings"]
+      },
+      {
+        ticker: "SCHG", weight: 18/56, name: "Schwab US Large-Cap Growth ETF",
+        thesisTitle: "America's Greatest Growth Companies",
+        thesis: "SCHG tracks the Dow Jones US Large-Cap Growth Index, giving concentrated exposure to the highest-growth U.S. large-cap companies — mega-cap tech like Apple, NVIDIA, Microsoft, Meta, and Alphabet. One of the most efficient ways to access the growth factor at just 0.04% expense ratio. SCHG's heavy weighting toward technology positions the portfolio to benefit from continued AI, cloud, and digital transformation tailwinds.",
+        pills: ["0.04% expense ratio", "~250 holdings", "Growth factor", "Mega-cap tech tilt"]
+      },
+      {
+        ticker: "MTUM", weight: 8/56, name: "iShares MSCI USA Momentum Factor ETF",
+        thesisTitle: "Riding What's Already Working",
+        thesis: "MTUM holds stocks with the strongest price performance over the past 12 months, betting that winners keep winning. Momentum is one of the highest Sharpe-ratio factors ever documented. MTUM rebalances semi-annually to rotate into new leaders and adds an offensive layer to the portfolio. Historically its maximum drawdown has been smaller than the total market's.",
+        pills: ["Momentum factor", "Semi-annual rebalance", "0.15% expense ratio", "High Sharpe ratio"]
+      },
+    ]
+  },
+  {
+    group: "US Small Cap", pct: 0.10, color: "small",
+    funds: [
+      {
+        ticker: "VB", weight: 1, name: "Vanguard Small-Cap ETF",
+        thesisTitle: "The Growth Engine Most Portfolios Miss",
+        thesis: "Small-cap stocks have historically outperformed large-caps over long horizons — the 'size premium' is one of the original Fama-French factors. VB holds ~1,400 smaller U.S. companies that are more nimble, domestically-focused, and often earlier in their growth cycles. At 0.05% expense ratio, VB provides clean, diversified access to this return premium.",
+        pills: ["Size premium factor", "~1,400 holdings", "0.05% expense ratio", "Domestic growth tilt"]
+      },
+    ]
+  },
+  {
+    group: "International Developed", pct: 0.27, color: "intl",
+    funds: [
+      {
+        ticker: "VEA", weight: 13/27, name: "Vanguard Developed Markets ETF",
+        thesisTitle: "The Other Half of the World",
+        thesis: "VEA covers developed economies in Europe, Japan, Canada, and Australia, holding ~4,000 stocks at just 0.06% expense ratio. Developed markets are trading at significantly lower valuations than U.S. equities, implying better forward return potential. During the lost decade of 2000–2009, when the S&P 500 was flat, developed international markets returned over 13% total.",
+        pills: ["~4,000 holdings", "0.06% expense ratio", "Europe / Japan / Canada", "Valuation discount to US"]
+      },
+      {
+        ticker: "EFG", weight: 14/27, name: "iShares MSCI EAFE Growth ETF",
+        thesisTitle: "International Companies on the Rise",
+        thesis: "EFG targets growth-oriented companies in developed markets outside the U.S. — firms with higher earnings growth rates in Europe, Japan, and Australia. International growth stocks have historically traded at a significant discount to U.S. growth stocks, creating a compelling entry point. It captures global leaders like LVMH, SAP, ASML that U.S.-only investors completely miss.",
+        pills: ["EAFE growth stocks", "0.35% expense ratio", "Global growth leaders", "Valuation catch-up play"]
+      },
+    ]
+  },
+  {
+    group: "Emerging Markets", pct: 0.07, color: "em",
+    funds: [
+      {
+        ticker: "VWO", weight: 1, name: "Vanguard Emerging Markets ETF",
+        thesisTitle: "Where the Next Billion Investors Live",
+        thesis: "Emerging markets — China, India, Brazil, Taiwan, South Korea — represent over 40% of global GDP but are underweighted in most portfolios. VWO provides low-cost access to this vast opportunity set. During 2000–2009, while the S&P 500 returned -10%, emerging markets returned +155%. At just 7%, it's a measured satellite position adding meaningful diversification and upside optionality.",
+        pills: ["5,000+ holdings", "0.08% expense ratio", "China / India / Brazil", "Long-term growth thesis"]
+      },
+    ]
+  }
+];
+
+// ── $50K+ ────────────────────────────────────────────────────────────────────
+const PORTFOLIO_50K = [
+  {
+    group: "US Large Cap", pct: 0.60, color: "",
+    funds: [
+      {
+        ticker: "IVV", weight: 24/60, name: "iShares S&P 500 ETF",
+        thesisTitle: "The Bedrock of American Equity",
+        thesis: "IVV tracks the S&P 500 — 500 of the largest U.S. companies by market cap. At this portfolio level it serves as the stable core anchor, providing broad, liquid, ultra-low-cost exposure to the full breadth of large-cap America. With a 0.03% expense ratio and over $500 billion in AUM, it's one of the most efficient financial instruments ever created. The S&P 500 has delivered roughly 10% annualized returns over the long run.",
+        pills: ["0.03% expense ratio", "500 holdings", "Core anchor", "~10% historical CAGR"]
+      },
+      {
+        ticker: "VONG", weight: 22/60, name: "Vanguard Russell 1000 Growth ETF",
+        thesisTitle: "The Full Spectrum of American Growth",
+        thesis: "VONG is the cornerstone growth engine of this portfolio, tracking the Russell 1000 Growth Index — the broadest and most comprehensive growth index in the U.S. At 22%, it's the single largest factor bet in the portfolio, reflecting a conviction that AI, cloud infrastructure, and software will continue compounding at rates that international markets simply cannot match. It returned 42.7% in 2023 and 33.2% in 2024. The 10-year total return of 429% makes it the strongest long-term performer in the entire lineup.",
+        pills: ["0.07% expense ratio", "400+ holdings", "Russell 1000 Growth", "429% 10-yr total return"]
+      },
+      {
+        ticker: "SCHG", weight: 8/60, name: "Schwab US Large-Cap Growth ETF",
+        thesisTitle: "Concentrated Growth at Rock-Bottom Cost",
+        thesis: "SCHG tracks the Dow Jones US Large-Cap Growth Index with a tighter, more concentrated set of ~250 holdings than VONG — meaning a heavier weighting in the very best mega-cap growth companies. Paired with VONG, this creates a layered growth exposure: VONG for breadth across 400+ companies, SCHG for concentration in the highest-conviction names. At just 0.04% expense ratio, it's among the cheapest ways to own the growth factor.",
+        pills: ["0.04% expense ratio", "~250 holdings", "Concentrated growth", "Mega-cap tilt"]
+      },
+      {
+        ticker: "MTUM", weight: 6/60, name: "iShares MSCI USA Momentum Factor ETF",
+        thesisTitle: "Let the Winners Keep Running",
+        thesis: "MTUM holds the stocks with the strongest price momentum over the trailing 12 months, systematically rotating into whatever is working. At this portfolio level it acts as a return-enhancing overlay — it doesn't care about sector or factor, it just buys winners. Momentum is historically the highest Sharpe-ratio factor, and it pairs naturally with growth exposure because growth stocks frequently lead momentum cycles. Semi-annual rebalancing keeps it disciplined.",
+        pills: ["Momentum factor", "Semi-annual rebalance", "0.15% expense ratio", "High Sharpe ratio"]
+      },
+      {
+        ticker: "VTV", weight: 6/60, name: "Vanguard Value ETF",
+        thesisTitle: "The Insurance Policy on Your Growth Bet",
+        thesis: "With 60% in US large-cap skewed heavily toward growth and momentum, VTV is the ballast. It targets the lowest-valuation large-cap stocks — financials, healthcare, energy, industrials — sectors that outperform during rate-driven or growth-rotation environments. The Fama-French value factor has historically added alpha over full market cycles, and VTV's 2.3% dividend yield adds a cash flow component that pure growth funds lack. It's the hedge within the equity sleeve.",
+        pills: ["Value factor (Fama-French)", "2.3% dividend yield", "0.04% expense ratio", "323 holdings"]
+      },
+    ]
+  },
+  {
+    group: "US Mid & Small Cap", pct: 0.14, color: "small",
+    funds: [
+      {
+        ticker: "VO", weight: 10/14, name: "Vanguard Mid-Cap ETF",
+        thesisTitle: "The Sweet Spot of the Market",
+        thesis: "Mid-caps are where the next generation of large-caps comes from. VO tracks the CRSP US Mid Cap Index, holding ~300 companies with median market caps around $40 billion — large enough to be proven businesses, small enough to still have significant runway. Mid-caps have historically outperformed both large and small caps over full market cycles, benefiting from domestic revenue exposure and lower institutional coverage. At 0.04% expense ratio and $200B+ AUM, VO is the gold standard for mid-cap access.",
+        pills: ["0.04% expense ratio", "~300 holdings", "Mid-cap sweet spot", "$200B+ AUM"]
+      },
+      {
+        ticker: "VB", weight: 4/14, name: "Vanguard Small-Cap ETF",
+        thesisTitle: "The Size Premium, Kept Lean",
+        thesis: "Small-cap exposure is trimmed to 4% in this growth-maximized portfolio — enough to capture the Fama-French size premium without dragging down long-term CAGR. VB holds ~1,400 companies at 0.05% expense ratio, providing broad diversification across the smallest end of the investable US market. At this weight it adds meaningful diversification without the return headwind that heavier small-cap allocations historically produced in the last decade.",
+        pills: ["Size premium factor", "~1,400 holdings", "0.05% expense ratio", "Lean allocation"]
+      },
+    ]
+  },
+  {
+    group: "International", pct: 0.14, color: "intl",
+    funds: [
+      {
+        ticker: "VEA", weight: 8/14, name: "Vanguard Developed Markets ETF",
+        thesisTitle: "Selective International Exposure",
+        thesis: "International developed markets are trimmed to a disciplined 8% in this return-maximized portfolio — enough to provide genuine geographic diversification without materially dragging long-term CAGR. VEA's ~4,000 holdings in Europe, Japan, and Canada serve as portfolio insurance against prolonged USD strength reversal and U.S. valuation compression. At 0.06% expense ratio it's the most efficient way to maintain some non-US exposure.",
+        pills: ["~4,000 holdings", "0.06% expense ratio", "Europe / Japan / Canada", "Diversification only"]
+      },
+      {
+        ticker: "VWO", weight: 6/14, name: "Vanguard Emerging Markets ETF",
+        thesisTitle: "Optionality on the Developing World",
+        thesis: "Emerging markets are held at a lean 6% — a deliberate decision to keep optionality on China, India, and Brazil without letting their historical underperformance vs. US equities weigh on the portfolio's long-term numbers. VWO's 5,000+ holdings provide broad exposure at just 0.08% expense ratio. If EM enters a structural bull cycle driven by India's demographics or a Chinese tech resurgence, this position captures it without being a portfolio anchor.",
+        pills: ["5,000+ holdings", "0.08% expense ratio", "China / India / Brazil", "Lean optionality"]
+      },
+    ]
+  },
+  {
+    group: "Precious Metals", pct: 0.06, color: "alt",
+    funds: [
+      {
+        ticker: "GLD", weight: 1, name: "SPDR Gold Shares ETF",
+        thesisTitle: "The Crisis Hedge",
+        thesis: "Gold is retained at 6% as non-negotiable portfolio insurance. Even in a return-maximized portfolio, a 6% gold allocation provides meaningful protection against the scenarios that devastate equity-heavy portfolios — dollar debasement, financial crises, geopolitical shocks, and stagflation. GLD returned 38% in 2024 alone. Its zero correlation to equities means it often performs best exactly when everything else is collapsing. Central banks bought record gold in 2022–2024. At 6% it protects without meaningfully diluting upside.",
+        pills: ["Physically backed", "0.40% expense ratio", "Zero equity correlation", "Crisis hedge"]
+      },
+    ]
+  }
+];
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let currentTier = 'under';
+let prices = {};
+
+const TIER_MAP = { under: PORTFOLIO_UNDER, '10k': PORTFOLIO_10K, '50k': PORTFOLIO_50K };
+const SLIDER_POS = { under: '', '10k': 'mid', '50k': 'right' };
+const FALLBACK = {
+  SPLG:65.20, SCHG:32.50, SCHV:29.60, SCHA:28.90, SCHF:23.80, SCHE:28.40,
+  IVV:548.10, VTV:163.20, MTUM:212.40, VB:218.30, VEA:52.80, EFG:113.50, VWO:46.80,
+  VONG:90.40, VO:260.10, FRN:18.20, GLD:245.60
+};
+
+function setTier(tier) {
+  currentTier = tier;
+  const slider = document.getElementById('tierSlider');
+  slider.className = 'tier-slider ' + (SLIDER_POS[tier] || '');
+  ['under','10k','50k'].forEach(t => {
+    document.getElementById('btn'+t).classList.toggle('active', t === tier);
+  });
+  prices = {};
+  document.getElementById('results').classList.remove('visible');
+  document.getElementById('summaryContent').innerHTML = '';
+  renderPortfolio();
+}
+
+function fmt(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function setStatus(t, msg) { document.getElementById('statusDot').className='status-dot '+t; document.getElementById('statusText').textContent=msg; }
+
+function toggleThesis(uid) {
+  const panel = document.getElementById('panel-'+uid);
+  const btn   = document.getElementById('btn-'+uid);
+  const open  = panel.classList.toggle('open');
+  btn.classList.toggle('active', open);
+  btn.querySelector('.ttxt').textContent = open ? 'Close ✕' : 'Why we hold';
+}
+
+function renderPortfolio() {
+  const amount = parseFloat(document.getElementById('amount').value) || 0;
+  const PORTFOLIO = TIER_MAP[currentTier];
+  let html = '';
+  for (const group of PORTFOLIO) {
+    const gd = amount > 0 ? amount * group.pct : null;
+    const gc = group.color;
+    html += `<div class="allocation-group">
+      <div class="group-header ${gc}">
+        <div><div class="group-name">${group.group}</div><div class="group-meta">${(group.pct*100).toFixed(0)}% allocation</div></div>
+        <div class="group-total">${gd ? '$'+fmt(gd) : (group.pct*100).toFixed(0)+'%'}</div>
+      </div>
+      <div class="fund-block">`;
+    for (const f of group.funds) {
+      const alloc   = gd ? gd * f.weight : null;
+      const price   = prices[f.ticker];
+      const shares  = (alloc && price) ? Math.floor(alloc / price) : null;
+      const left    = (alloc && price) ? alloc - shares * price : null;
+      const fundPct = (group.pct * f.weight * 100).toFixed(1);
+      const uid     = currentTier + '_' + f.ticker;
+      const sharesHtml = shares !== null
+        ? `${shares} sh<br><span style="font-size:9px;color:var(--muted2)">$${fmt(left)} left</span>`
+        : `<span class="no-calc">—</span>`;
+      html += `
+        <div class="fund-row" onclick="toggleThesis('${uid}')">
+          <div class="fund-ticker">${f.ticker}</div>
+          <div class="fund-name-col">${f.name}</div>
+          <div class="fund-pct-col">${fundPct}%</div>
+          <div class="fund-amount">${alloc ? '$'+fmt(alloc) : '—'}</div>
+          <div class="fund-shares-col">${sharesHtml}</div>
+          <div id="btn-${uid}" class="thesis-toggle ${gc}" onclick="event.stopPropagation();toggleThesis('${uid}')">
+            <span class="ttxt">Why we hold</span><span class="toggle-icon">▾</span>
+          </div>
+        </div>
+        <div id="panel-${uid}" class="thesis-panel">
+          <div class="thesis-inner ${gc}">
+            <div class="thesis-tag">Investment Thesis · ${f.ticker} · ${f.name}</div>
+            <div class="thesis-title">${f.thesisTitle}</div>
+            <div class="thesis-text">${f.thesis}</div>
+            <div class="thesis-pills">${f.pills.map(p=>`<span class="pill ${gc}">${p}</span>`).join('')}</div>
+          </div>
+        </div>`;
+    }
+    html += `</div></div>`;
+  }
+  document.getElementById('portfolioChart').innerHTML = html;
+}
+
+async function fetchPrices() {
+  setStatus('loading', 'Fetching live prices...');
+  const tickers = TIER_MAP[currentTier].flatMap(g => g.funds.map(f => f.ticker));
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514", max_tokens: 1000,
+        tools: [{type:"web_search_20250305", name:"web_search"}],
+        messages: [{role:"user", content:`Search for the current stock prices for these ETFs: ${tickers.join(', ')}. Return ONLY a JSON object with ticker symbols as keys and current price as numeric values. Example: {"IVV": 542.30}. Nothing else.`}]
+      })
+    });
+    const data = await res.json();
+    const txt = data.content.map(b => b.type==='text' ? b.text : '').join('');
+    const m = txt.match(/\{[^{}]+\}/);
+    if (m) { prices = JSON.parse(m[0]); setStatus('live', `Live prices — ${new Date().toLocaleTimeString()}`); return; }
+  } catch(e) {}
+  prices = {...FALLBACK};
+  setStatus('error', 'Using estimated prices — live fetch unavailable');
+}
+
+async function calculate() {
+  const amount = parseFloat(document.getElementById('amount').value);
+  if (!amount || amount <= 0) { document.getElementById('amount').focus(); return; }
+  const btn = document.getElementById('calcBtn');
+  btn.disabled = true; btn.textContent = 'Loading...';
+  await fetchPrices();
+  renderPortfolio();
+  const PORTFOLIO = TIER_MAP[currentTier];
+  let ts=0, ti=0, tl=0;
+  for (const g of PORTFOLIO) {
+    for (const f of g.funds) {
+      const alloc = amount * g.pct * f.weight;
+      const price = prices[f.ticker] || 0;
+      const sh = price > 0 ? Math.floor(alloc / price) : 0;
+      ts += sh; ti += sh * price; tl += alloc - (sh * price);
+    }
+  }
+  document.getElementById('summaryContent').innerHTML = `
+    <div class="summary-bar">
+      <div class="summary-item"><div class="val">$${fmt(amount)}</div><div class="lbl">Total Investment</div></div>
+      <div class="divider"></div>
+      <div class="summary-item"><div class="val">$${fmt(ti)}</div><div class="lbl">Deployed</div></div>
+      <div class="divider"></div>
+      <div class="summary-item"><div class="val">${ts}</div><div class="lbl">Total Shares</div></div>
+      <div class="divider"></div>
+      <div class="summary-item"><div class="val">$${fmt(tl)}</div><div class="lbl">Cash Left</div></div>
+    </div>`;
+  document.getElementById('results').classList.add('visible');
+  btn.disabled = false; btn.textContent = 'Recalculate →';
+}
+
+
+renderPortfolio();
+document.getElementById('amount').addEventListener('keydown', e => { if (e.key==='Enter') calculate(); });
+
+// ── PERFORMANCE DATA ─────────────────────────────────────────────────────────
+const PERF = {
+  SP500: { label:'S&P 500', m3:4.2, ytd:3.5, y1:18.3, y3:22.8, y5:14.9, y10:15.0 },
+  // STARTER: SPLG 30% / SCHG 20% / SCHV 15% / SCHA 15% / SCHF 10% / SCHE 10%
+  under: {
+    label:'Starter (Under $10k)',
+    m3:  +(0.30*4.2  + 0.20*5.8  + 0.15*4.1  + 0.15*3.8  + 0.10*10.6 + 0.10*9.4).toFixed(1)*1,
+    ytd: +(0.30*3.5  + 0.20*4.8  + 0.15*2.9  + 0.15*3.2  + 0.10*6.1  + 0.10*5.8).toFixed(1)*1,
+    y1:  +(0.30*18.8 + 0.20*13.0 + 0.15*16.4 + 0.15*17.6 + 0.10*36.1 + 0.10*28.4).toFixed(1)*1,
+    y3:  +(0.30*23.6 + 0.20*29.0 + 0.15*12.4 + 0.15*11.2 + 0.10*17.3 + 0.10*14.4).toFixed(1)*1,
+    y5:  +(0.30*16.4 + 0.20*13.5 + 0.15*10.9 + 0.15*9.8  + 0.10*10.8 + 0.10*8.1).toFixed(1)*1,
+    y10: +(0.30*14.7 + 0.20*18.6 + 0.15*10.6 + 0.15*11.9 + 0.10*10.2 + 0.10*8.1).toFixed(1)*1,
+  },
+  // STANDARD: IVV 30% / VTV 10% / SCHG 20% / MTUM 10% / VB 10% / VEA 10% / EFG 5% / VWO 5%
+  '10k': {
+    label:'Standard ($10k–$50k)',
+    m3:  +(0.30*4.2  + 0.10*4.6  + 0.20*5.8  + 0.10*6.2  + 0.10*3.6  + 0.10*9.0  + 0.05*4.5  + 0.05*9.4).toFixed(1)*1,
+    ytd: +(0.30*3.5  + 0.10*3.5  + 0.20*4.8  + 0.10*5.1  + 0.10*2.8  + 0.10*6.2  + 0.05*4.6  + 0.05*5.8).toFixed(1)*1,
+    y1:  +(0.30*18.3 + 0.10*18.9 + 0.20*13.0 + 0.10*26.9 + 0.10*9.6  + 0.10*35.7 + 0.05*20.1 + 0.05*26.8).toFixed(1)*1,
+    y3:  +(0.30*22.8 + 0.10*15.5 + 0.20*29.0 + 0.10*22.8 + 0.10*11.2 + 0.10*17.4 + 0.05*11.3 + 0.05*14.4).toFixed(1)*1,
+    y5:  +(0.30*14.5 + 0.10*14.3 + 0.20*13.5 + 0.10*12.7 + 0.10*9.8  + 0.10*9.4  + 0.05*5.4  + 0.05*8.1).toFixed(1)*1,
+    y10: +(0.30*14.6 + 0.10*13.3 + 0.20*18.6 + 0.10*14.6 + 0.10*11.9 + 0.10*10.5 + 0.05*8.4  + 0.05*8.1).toFixed(1)*1,
+  },
+  // ADVANCED: IVV 24% / VONG 22% / SCHG 8% / MTUM 6% / VTV 6% / VO 10% / VB 4% / VEA 8% / VWO 6% / GLD 6%
+  '50k': {
+    label:'Advanced ($50k+)',
+    m3:  +(0.24*4.2  + 0.22*5.5  + 0.08*5.8  + 0.06*6.2  + 0.06*4.6  + 0.10*4.2  + 0.04*3.6  + 0.08*9.0  + 0.06*9.4  + 0.06*11.2).toFixed(1)*1,
+    ytd: +(0.24*3.5  + 0.22*4.4  + 0.08*4.8  + 0.06*5.1  + 0.06*3.5  + 0.10*3.0  + 0.04*2.8  + 0.08*6.2  + 0.06*5.8  + 0.06*9.8).toFixed(1)*1,
+    y1:  +(0.24*18.3 + 0.22*16.0 + 0.08*13.0 + 0.06*26.9 + 0.06*18.9 + 0.10*13.8 + 0.04*9.6  + 0.08*35.7 + 0.06*26.8 + 0.06*38.0).toFixed(1)*1,
+    y3:  +(0.24*22.8 + 0.22*22.1 + 0.08*29.0 + 0.06*22.8 + 0.06*15.5 + 0.10*12.9 + 0.04*11.2 + 0.08*17.4 + 0.06*14.4 + 0.06*37.9).toFixed(1)*1,
+    y5:  +(0.24*14.5 + 0.22*15.4 + 0.08*13.5 + 0.06*12.7 + 0.06*14.3 + 0.10*11.5 + 0.04*9.8  + 0.08*9.4  + 0.06*8.1  + 0.06*22.2).toFixed(1)*1,
+    y10: +(0.24*14.6 + 0.22*18.2 + 0.08*18.6 + 0.06*14.6 + 0.06*13.3 + 0.10*12.9 + 0.04*11.9 + 0.08*10.5 + 0.06*8.1  + 0.06*12.3).toFixed(1)*1,
+  },
+};
+
+function renderPerformance() {
+  const periods = [
+    { key:'m3',  label:'3 Month', note:'cumulative' },
+    { key:'ytd', label:'YTD',     note:'2026' },
+    { key:'y1',  label:'1 Year',  note:'annualized' },
+    { key:'y3',  label:'3 Year',  note:'annualized' },
+    { key:'y5',  label:'5 Year',  note:'annualized' },
+    { key:'y10', label:'10 Year', note:'annualized' },
+  ];
+  const tiers = [
+    { key:'under', color:'#c8f060' },
+    { key:'10k',   color:'#60d0f0' },
+    { key:'50k',   color:'#f060c8' },
+  ];
+
+  let rows = periods.map(p => {
+    const sp = PERF.SP500[p.key];
+    const allVals = [sp, ...tiers.map(t => PERF[t.key][p.key])];
+    const maxVal = Math.max(...allVals) * 1.15;
+    function bw(v) { return Math.min(100, Math.round((v/maxVal)*100)); }
+
+    const tierCells = tiers.map(t => {
+      const v = PERF[t.key][p.key];
+      const diff = +(v - sp).toFixed(1);
+      const diffStr = diff >= 0 ? '+'+diff+'%' : diff+'%';
+      const dc = diff >= 0 ? 'beat' : 'lag';
+      return `<td class="perf-cell">
+        <div class="perf-val">${v}%</div>
+        <div class="perf-bar-wrap"><div class="perf-bar" style="width:${bw(v)}%;background:${t.color}"></div></div>
+        <div class="perf-diff ${dc}">${diffStr} vs S&amp;P</div>
+      </td>`;
+    }).join('');
+
+    return `<tr>
+      <td class="period-cell"><div class="period-label">${p.label}</div><div class="period-note">${p.note}</div></td>
+      <td class="perf-cell sp500-cell">
+        <div class="perf-val">${sp}%</div>
+        <div class="perf-bar-wrap"><div class="perf-bar" style="width:${bw(sp)}%;background:#888"></div></div>
+        <div class="perf-diff neutral">benchmark</div>
+      </td>
+      ${tierCells}
+    </tr>`;
+  }).join('');
+
+  document.getElementById('perfTable').innerHTML = `<table class="perf-table">
+    <thead><tr>
+      <th class="period-head">Period</th>
+      <th class="sp500-head">S&amp;P 500</th>
+      <th style="color:#c8f060">Starter<br><span class="th-sub">Under $10k</span></th>
+      <th style="color:#60d0f0">Standard<br><span class="th-sub">$10k–$50k</span></th>
+      <th style="color:#f060c8">Advanced<br><span class="th-sub">$50k+</span></th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="perf-footnote">Returns are weighted blends of each fund's historical total return (price + dividends reinvested). 3-month and YTD figures are cumulative; all other periods are annualized CAGR. Sources: financecharts.com, Yahoo Finance, PortfoliosLab &middot; Data as of Feb 2026 &middot; Past performance does not guarantee future results.</div>`;
+}
+
+renderPerformance();
+
+// ── WHAT IF CALCULATOR ───────────────────────────────────────────────────────
+const CAGR = {
+  SP500: { y1:18.3, y3:22.8, y5:14.9, y10:15.0 },
+  under: { y1:20.3, y3:22.5, y5:13.7, y10:14.0 },
+  '10k': { y1:20.5, y3:22.6, y5:13.3, y10:14.6 },
+  '50k': { y1:20.2, y3:21.2, y5:13.7, y10:14.5 },
+};
+
+function growthAt(cagr, years, initial) {
+  return initial * Math.pow(1 + cagr / 100, years);
+}
+
+function calcWhatIf() {
+  const amount = parseFloat(document.getElementById('wi-amount').value) || 10000;
+  const years  = Math.min(10, Math.max(1, parseInt(document.getElementById('wi-years').value) || 10));
+
+  // pick appropriate CAGR key
+  function cagrFor(tier, yrs) {
+    if (yrs <= 1) return CAGR[tier].y1;
+    if (yrs <= 3) return CAGR[tier].y3;
+    if (yrs <= 5) return CAGR[tier].y5;
+    return CAGR[tier].y10;
+  }
+
+  const spFinal   = growthAt(cagrFor('SP500', years), years, amount);
+  const spGain    = spFinal - amount;
+
+  const tiers = [
+    { key:'under', label:'Starter', color:'var(--accent)' },
+    { key:'10k',   label:'Standard', color:'var(--accent2)' },
+    { key:'50k',   label:'Advanced', color:'var(--accent3)' },
+  ];
+
+  // Hero metrics for best-performing tier (Advanced for most periods)
+  const bestFinal = growthAt(cagrFor('50k', years), years, amount);
+  const bestGain  = bestFinal - amount;
+  const bestX     = (bestFinal / amount).toFixed(1);
+
+  document.getElementById('wiHero').innerHTML = `
+    <div class="wi-hero-item">
+      <div class="val" style="color:var(--muted2)">$${fmtShort(amount)}</div>
+      <div class="lbl">Initial Investment</div>
+    </div>
+    <div class="wi-hero-item primary">
+      <div class="val" style="color:var(--accent2)">$${fmtShort(spFinal)}</div>
+      <div class="lbl">S&amp;P 500 Would Be Worth</div>
+    </div>
+    <div class="wi-hero-item">
+      <div class="val" style="color:#f06060">+$${fmtShort(spGain)}</div>
+      <div class="lbl">S&amp;P 500 Gain</div>
+    </div>`;
+
+  document.getElementById('wiTiers').innerHTML = tiers.map(t => {
+    const fin  = growthAt(cagrFor(t.key, years), years, amount);
+    const gain = fin - amount;
+    const xval = (fin / amount).toFixed(1);
+    const diff = fin - spFinal;
+    const diffStr = diff >= 0 ? '+$'+fmtShort(diff)+' vs S&P' : '-$'+fmtShort(Math.abs(diff))+' vs S&P';
+    const diffColor = diff >= 0 ? 'var(--accent)' : '#f06060';
+    return `<div class="wi-tier-card">
+      <div class="tier-name">${t.label}</div>
+      <div class="tier-val" style="color:${t.color}">$${fmtShort(fin)}</div>
+      <div class="tier-gain" style="color:${t.color}">+$${fmtShort(gain)} (${xval}×)</div>
+      <div class="tier-cagr" style="color:${diffColor}">${diffStr}</div>
+    </div>`;
+  }).join('');
+
+  // Timeline rows (yearly snapshots)
+  const advCagr = cagrFor('50k', years);
+  const maxVal  = growthAt(advCagr, years, amount);
+  let timelineHtml = `<div class="wi-timeline-title">Year-by-year growth — Advanced portfolio</div>`;
+  for (let y = 1; y <= years; y++) {
+    const val = growthAt(advCagr, y, amount);
+    const barW = Math.round((val / maxVal) * 100);
+    const yr = new Date().getFullYear() - years + y;
+    timelineHtml += `<div class="wi-timeline-row">
+      <div class="wi-tl-yr">${yr}</div>
+      <div class="wi-tl-bar-wrap"><div class="wi-tl-bar" style="width:${barW}%"></div></div>
+      <div class="wi-tl-val" style="color:var(--accent2)">$${fmtShort(val)}</div>
+    </div>`;
+  }
+  document.getElementById('wiTimeline').innerHTML = timelineHtml;
+  document.getElementById('wiResults').classList.add('show');
+}
+
+// ── DCA CALCULATOR ──────────────────────────────────────────────────────────
+function calcDCA(tier) {
+  const monthly = parseFloat(document.getElementById('dca-monthly').value) || 500;
+  const lump    = parseFloat(document.getElementById('dca-lump').value) || 0;
+  const yrs     = Math.min(40, Math.max(1, parseInt(document.getElementById('dca-years').value) || 20));
+
+  // Use appropriate CAGR
+  let cagr;
+  if (yrs <= 1) cagr = CAGR[tier].y1;
+  else if (yrs <= 3) cagr = CAGR[tier].y3;
+  else if (yrs <= 5) cagr = CAGR[tier].y5;
+  else cagr = CAGR[tier].y10;
+
+  const r = cagr / 100 / 12; // monthly rate
+  const n = yrs * 12;
+  const futureContribs = monthly * ((Math.pow(1+r, n) - 1) / r);
+  const futureLump     = lump * Math.pow(1+r, n);
+  const total          = futureContribs + futureLump;
+  const contributed    = monthly * n + lump;
+  const gains          = total - contributed;
+  const multiple       = (total / Math.max(contributed, 1)).toFixed(1);
+
+  const tierLabels = { under:'Starter', '10k':'Standard', '50k':'Advanced' };
+  const tierColors = { under:'var(--accent)', '10k':'var(--accent2)', '50k':'var(--accent3)' };
+
+  document.getElementById('dcaMetrics').innerHTML = `
+    <div class="dca-metric"><div class="val">$${fmtShort(total)}</div><div class="lbl">Final Value</div></div>
+    <div class="dca-metric"><div class="val">$${fmtShort(contributed)}</div><div class="lbl">Total Invested</div></div>
+    <div class="dca-metric"><div class="val">$${fmtShort(gains)}</div><div class="lbl">Investment Gains</div></div>
+    <div class="dca-metric"><div class="val">${multiple}×</div><div class="lbl">Money Multiplier</div></div>`;
+
+  // Chart: build 10 or fewer bars evenly spaced
+  const barCount = Math.min(yrs, 10);
+  const step     = yrs / barCount;
+  let bars = [];
+  for (let i = 1; i <= barCount; i++) {
+    const yr = Math.round(i * step);
+    const months = yr * 12;
+    const fc = monthly * ((Math.pow(1+r, months) - 1) / r);
+    const fl = lump * Math.pow(1+r, months);
+    const v  = fc + fl;
+    const c  = monthly * months + lump;
+    bars.push({ yr, total: v, contrib: c });
+  }
+  const maxV = bars[bars.length-1].total;
+  const chartHtml = bars.map(b => {
+    const totalH  = Math.round((b.total   / maxV) * 100);
+    const contribH = Math.round((b.contrib / maxV) * 100);
+    const gainsH  = totalH - contribH;
+    return `<div class="dca-bar-group">
+      <div class="dca-bar-stack">
+        <div class="dca-bar-gains" style="height:${gainsH}%"></div>
+        <div class="dca-bar-contrib" style="height:${contribH}%"></div>
+      </div>
+      <div class="dca-bar-label">Yr ${b.yr}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('dcaChart').innerHTML = chartHtml;
+  document.getElementById('dcaResults').classList.add('show');
+}
+
+function fmtShort(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(2)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1)+'k';
+  return Math.round(n).toLocaleString();
+}
+
+// ── COUNTRY EXPOSURE DATA ───────────────────────────────────────────────────
+const COUNTRY_DATA = {
+  under: {
+    countries: [
+      { flag:'🇺🇸', name:'United States',  pct:75 },
+      { flag:'🇯🇵', name:'Japan',           pct:6 },
+      { flag:'🇬🇧', name:'United Kingdom',  pct:4 },
+      { flag:'🇨🇳', name:'China',           pct:4 },
+      { flag:'🇨🇦', name:'Canada',          pct:2 },
+      { flag:'🇩🇪', name:'Germany',         pct:2 },
+      { flag:'🇮🇳', name:'India',           pct:2 },
+      { flag:'🇹🇼', name:'Taiwan',          pct:2 },
+      { flag:'🌍', name:'Other',            pct:3 },
+    ],
+    regions: [
+      { name:'US / North America', pct:77, color:'var(--accent)' },
+      { name:'Europe',             pct:9,  color:'var(--accent2)' },
+      { name:'Asia Pacific',       pct:9,  color:'var(--accent3)' },
+      { name:'Emerging Markets',   pct:5,  color:'var(--accent4)' },
+    ]
+  },
+  '10k': {
+    countries: [
+      { flag:'🇺🇸', name:'United States',  pct:66 },
+      { flag:'🇯🇵', name:'Japan',           pct:7 },
+      { flag:'🇬🇧', name:'United Kingdom',  pct:5 },
+      { flag:'🇨🇳', name:'China',           pct:3 },
+      { flag:'🇩🇪', name:'Germany',         pct:3 },
+      { flag:'🇨🇦', name:'Canada',          pct:2 },
+      { flag:'🇦🇺', name:'Australia',       pct:2 },
+      { flag:'🇮🇳', name:'India',           pct:2 },
+      { flag:'🌍', name:'Other',            pct:10 },
+    ],
+    regions: [
+      { name:'US / North America', pct:68, color:'var(--accent)' },
+      { name:'Europe',             pct:13, color:'var(--accent2)' },
+      { name:'Asia Pacific',       pct:12, color:'var(--accent3)' },
+      { name:'Emerging Markets',   pct:7,  color:'var(--accent4)' },
+    ]
+  },
+  '50k': {
+    countries: [
+      { flag:'🇺🇸', name:'United States',  pct:74 },
+      { flag:'🇯🇵', name:'Japan',           pct:6 },
+      { flag:'🇬🇧', name:'United Kingdom',  pct:4 },
+      { flag:'🇨🇳', name:'China',           pct:3 },
+      { flag:'🇩🇪', name:'Germany',         pct:3 },
+      { flag:'🇨🇦', name:'Canada',          pct:2 },
+      { flag:'🇮🇳', name:'India',           pct:2 },
+      { flag:'🇦🇺', name:'Australia',       pct:2 },
+      { flag:'🌍', name:'Other',            pct:4 },
+    ],
+    regions: [
+      { name:'US / North America', pct:76, color:'var(--accent)' },
+      { name:'Europe',             pct:10, color:'var(--accent2)' },
+      { name:'Asia Pacific',       pct:10, color:'var(--accent3)' },
+      { name:'Emerging Markets',   pct:4,  color:'var(--accent4)' },
+    ]
+  }
+};
+
+let currentCountryTier = 'under';
+function showCountry(tier) {
+  currentCountryTier = tier;
+  ['under','10k','50k'].forEach(t => {
+    document.getElementById('ctab'+t).classList.toggle('active', t === tier);
+  });
+  renderCountry(tier);
+}
+
+function renderCountry(tier) {
+  const d = COUNTRY_DATA[tier];
+  const max = d.countries[0].pct;
+  const topRows = d.countries.slice(0,5).map(c => `
+    <div class="country-row">
+      <span class="c-flag">${c.flag}</span>
+      <span class="c-name">${c.name}</span>
+      <div class="c-bar-wrap"><div class="c-bar" style="width:${Math.round((c.pct/max)*100)}%"></div></div>
+      <span class="c-pct">${c.pct}%</span>
+    </div>`).join('');
+  const botRows = d.countries.slice(5).map(c => `
+    <div class="country-row">
+      <span class="c-flag">${c.flag}</span>
+      <span class="c-name">${c.name}</span>
+      <div class="c-bar-wrap"><div class="c-bar" style="width:${Math.round((c.pct/max)*100)}%"></div></div>
+      <span class="c-pct">${c.pct}%</span>
+    </div>`).join('');
+
+  const regionRows = d.regions.map(r => `
+    <div class="region-row">
+      <div class="r-name">${r.name}</div>
+      <div class="r-bar-wrap"><div class="r-bar" style="width:${r.pct}%;background:${r.color}"></div></div>
+      <div class="r-pct" style="color:${r.color}">${r.pct}%</div>
+    </div>`).join('');
+
+  document.getElementById('countryContent').innerHTML = `
+    <div class="country-grid">
+      <div>
+        <div class="country-panel-title">Top Countries</div>
+        <div class="country-rows">${topRows}</div>
+      </div>
+      <div>
+        <div class="country-panel-title">Additional Exposure</div>
+        <div class="country-rows">${botRows}</div>
+      </div>
+    </div>
+    <div class="region-breakdown">
+      <div class="region-title">Regional Breakdown</div>
+      <div class="region-bars">${regionRows}</div>
+    </div>`;
+}
+
+// ── DRIFT TRACKER ─────────────────────────────────────────────────────────
+const DRIFT_DATA = {
+  under: [
+    { label:'US Large Cap (55%)',         target:55, current:62, max:75 },
+    { label:'US Small Cap (10%)',         target:10, current:9,  max:75 },
+    { label:'Intl Developed (25%)',       target:25, current:20, max:75 },
+    { label:'Emerging Markets (10%)',     target:10, current:9,  max:75 },
+  ],
+  '10k': [
+    { label:'US Large Cap (56%)',         target:56, current:60, max:75 },
+    { label:'US Small Cap (10%)',         target:10, current:8,  max:75 },
+    { label:'Intl Developed (27%)',       target:27, current:23, max:75 },
+    { label:'Emerging Markets (7%)',      target:7,  current:9,  max:75 },
+  ],
+  '50k': [
+    { label:'US Large Cap (60%)',         target:60, current:67, max:80 },
+    { label:'US Mid & Small Cap (14%)',   target:14, current:11, max:80 },
+    { label:'International (14%)',        target:14, current:11, max:80 },
+    { label:'Precious Metals (6%)',       target:6,  current:6,  max:80 },
+  ]
+};
+
+function showDrift(tier) {
+  ['under','10k','50k'].forEach(t => {
+    document.getElementById('dtab'+t).classList.toggle('active', t === tier);
+  });
+  renderDrift(tier);
+}
+
+function renderDrift(tier) {
+  const rows = DRIFT_DATA[tier];
+  const html = rows.map(r => {
+    const drift = Math.abs(r.current - r.target);
+    let cls = 'ok', statusTxt = 'On target';
+    if (drift >= 10) { cls = 'alert'; statusTxt = '⚠ Rebalance'; }
+    else if (drift >= 5) { cls = 'warn'; statusTxt = '△ Watch'; }
+    const targetLineX = Math.round((r.target / r.max) * 100);
+    const fillW = Math.round((r.current / r.max) * 100);
+    return `<div class="drift-row">
+      <div class="drift-label">${r.label}</div>
+      <div class="drift-target">Now: ${r.current}%</div>
+      <div class="drift-bar-wrap">
+        <div class="drift-bar-track"></div>
+        <div class="drift-fill ${cls}" style="width:${fillW}%"></div>
+        <div class="drift-target-line" style="left:${targetLineX}%"></div>
+      </div>
+      <div class="drift-status ${cls}">${statusTxt}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('driftContent').innerHTML = html +
+    `<div style="font-size:9px;color:var(--muted2);margin-top:12px;letter-spacing:0.05em;">Gray line = target allocation. Sample drift shown for illustration — update with your actual current holdings.</div>`;
+}
+
+// Init tools on load
+calcWhatIf();
+calcDCA('under');
+showCountry('under');
+renderDrift('under');
+
+// ── DISCLAIMER ───────────────────────────────────────────────────────────────
+const DISCLAIMER_HTML = `<div class="page-disclaimer">
+  <strong>NOT FINANCIAL ADVICE.</strong> This tool is provided for informational and educational purposes only. The content on this page does not constitute investment advice, financial advice, trading advice, or any other type of professional advice. AHF Allocation is not a registered investment advisor, broker-dealer, or financial planner. All information presented — including historical returns, projections, allocations, and fund analysis — is for general informational purposes only and should not be relied upon as a basis for making investment decisions. Past performance does not guarantee future results. All investing involves risk, including the possible loss of principal. You should always conduct your own research and consult a qualified financial advisor, tax professional, or attorney before making any investment decisions. The projections and hypothetical scenarios shown are illustrative only and are not predictions or guarantees of future performance.
+</div>`;
+
+document.querySelectorAll('.page-panel').forEach(panel => {
+  const inner = panel.querySelector('.container');
+  if (inner) inner.insertAdjacentHTML('beforeend', DISCLAIMER_HTML);
+});
+
+// ── NAV PANEL SYSTEM ─────────────────────────────────────────────────────────
+const NAV_PANELS = {
+  allocator:   { nav: 'navAllocator',   panel: 'panelAllocator' },
+  performance: { nav: 'navPerformance', panel: 'panelPerformance' },
+  whatif:      { nav: 'navWhatif',      panel: 'panelWhatif' },
+  dca:         { nav: 'navDca',         panel: 'panelDca' },
+  countries:   { nav: 'navCountries',   panel: 'panelCountries' },
+  rebalance:   { nav: 'navRebalance',   panel: 'panelRebalance' },
+};
+
+function showPanel(key) {
+  Object.entries(NAV_PANELS).forEach(([k, ids]) => {
+    document.getElementById(ids.nav).classList.toggle('active', k === key);
+    document.getElementById(ids.panel).classList.toggle('active', k === key);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
